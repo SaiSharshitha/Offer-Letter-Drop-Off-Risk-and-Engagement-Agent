@@ -145,7 +145,7 @@ tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
     "Manager Email Draft"
 ])
 with tab1:
-    left, right = st.columns([1, 1.8],gap="large)
+    left, right = st.columns([1, 1.8],gap="large")
     with left:
         st.subheader("Candidate Risk Distribution")
         counts = df["risk_level"].value_counts().reindex(["Low", "Medium", "High"], fill_value=0).rename_axis("Risk Level").reset_index(name="Candidates")
