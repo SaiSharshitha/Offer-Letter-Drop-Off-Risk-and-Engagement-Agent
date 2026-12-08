@@ -92,15 +92,30 @@ except Exception as exc:
     st.stop()
 
 
+
 st.sidebar.header("Filters")
 risk_levels = st.sidebar.multiselect("Risk level", ["Low", "Medium", "High"], default=["Low", "Medium", "High"])
 search = st.sidebar.text_input("Search candidate or role")
-view = df[df["risk_level"].isin(risk_levels)].copy()
-if search:
-    view = view[
-        view["candidate_name"].astype(str).str.contains(search, case=False, na=False)
-        | view["role"].astype(str).str.contains(search, case=False, na=False)
+
+# Search across all candidate records first
+search_matches = df.copy()
+
+if search.strip():
+    search_matches = search_matches[
+        search_matches["candidate_name"].astype(str).str.contains(search.strip(), case=False, na=False)
+        | search_matches["role"].astype(str).str.contains(search.strip(), case=False, na=False)
     ]
+
+    if search_matches.empty:
+        st.warning(
+            f"No candidate or role matching '{search}' was found. "
+            "Please check the spelling or try another search."
+        )
+
+# Apply the selected risk-level filter
+view = search_matches[
+    search_matches["risk_level"].isin(risk_levels)
+].copy()
 
 total = len(df)
 low = int((df["risk_level"] == "Low").sum())
