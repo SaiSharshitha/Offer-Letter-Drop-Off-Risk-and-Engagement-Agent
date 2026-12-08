@@ -271,7 +271,7 @@ When a communication sentiment score is unavailable, the final risk calculation 
 
 - **Live n8n Form:** https://saisharshitha.app.n8n.cloud/form/e2aac2a4-8750-451a-9dd2-23c98296d27a
 - **Live Streamlit Dashboard:** https://candidate-dropoff-risk-dashboard-arsn5xmmpag8ncf3egvfch.streamlit.app/
-- **GitHub Repository:** [Add your public GitHub repository URL here]
+- **GitHub Repository:** https://github.com/SaiSharshitha/Offer-Letter-Drop-Off-Risk-and-Engagement-Agent
 - **Demo Video:** [Add your YouTube demo video URL here]
 
 ---
