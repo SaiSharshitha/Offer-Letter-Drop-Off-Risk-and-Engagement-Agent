@@ -161,12 +161,12 @@ with tab1:
         factors = [item for items in df["signals_list"] for item in items]
         if factors:
             factor_df = pd.DataFrame(Counter(factors).items(), columns=["Risk Factor", "Count"]).sort_values("Count")
-            factor_df["Risk Factor"]=factor_df["Risk Factor"].apply(
-                lambda x: "<br>".join(textwrap.wrap(str(x), width=38))
-            )
+            max_count = int(factor_df["Count"].max())
             fig2 = px.bar(factor_df, x="Count", y="Risk Factor", orientation="h", text="Count")
+            fig2.update_traces(width=0.6)
+            fig2.update_xaxes(range=[0, max_count + 1.5], dtick=1)
             fig2.update_yaxes(automargin=True, title_standoff=15)
-            fig2.update_layout(margin=dict(l=20, r=20, t=30, b=40))
+            fig2.update_layout(margin=dict(l=10, r=20, t=30, b=40))
             st.plotly_chart(fig2, use_container_width=True)
         else:
             st.info("No negative signals are available in the current records.")
