@@ -373,8 +373,10 @@ with tab6:
     else:
         concern_text = "No specific concerns are recorded in the available candidate data."
 
-    email_subject = f"Checking in and supporting your transition"
+    # Constant subject for all candidates
+    email_subject = "Checking in and supporting your transition"
 
+    # Generate email body for the selected candidate
     email_body = f"""Hi {candidate_name},
 
 I hope you are doing well.
@@ -395,18 +397,26 @@ Best regards,
 Hiring Manager
 """
 
-    st.text_input("Email subject", value=email_subject, key="manager_email_subject")
+    # Use candidate-specific keys so each candidate gets their own draft
+    subject_key = f"manager_email_subject_{email_index}"
+    body_key = f"manager_email_body_{email_index}"
+
+    st.text_input(
+        "Email subject",
+        value=email_subject,
+        key=subject_key
+    )
 
     edited_email = st.text_area(
         "Email body",
         value=email_body,
         height=350,
-        key="manager_email_body"
+        key=body_key
     )
 
     st.download_button(
         "Download Email Draft",
-        data=f"Subject: {st.session_state.manager_email_subject}\n\n{edited_email}",
+        data=f"Subject: {st.session_state[subject_key]}\n\n{edited_email}",
         file_name=f"{candidate_name.replace(' ', '_')}_manager_email.txt",
         mime="text/plain"
     )
