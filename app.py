@@ -69,7 +69,11 @@ try:
     df = pd.DataFrame(index=raw.index)
     df["candidate_name"] = find_col(raw, "Candidate_Name", "Candidate Name")
     df["email"] = find_col(raw, "Email", "Candidate_Email")
-    df["role"] = find_col(raw, "Role")
+    df["role"] = find_col(raw, "Role")    
+    df["notice_start_date"] = find_col(raw, "Notice_Start_Date", "Notice Period Start Date")
+    df["expected_joining_date"] = find_col(raw, "Expected_Joining_Date", "Expected Joining Date")
+    df["offered_ctc"] = pd.to_numeric(find_col(raw, "Offered_CTC", "Offered Compensation"), errors="coerce")
+    df["competing_offer_ctc"] = pd.to_numeric(find_col(raw, "Competing_Offer_CTC", "Competing Offer Compensation"), errors="coerce")
     df["risk_score"] = pd.to_numeric(find_col(raw, "Final_Drop_Off_Risk_Score", "Flight_Risk_Score"), errors="coerce")
     df["risk_level"] = find_col(raw, "Risk_Level", "Final_Drop_Off_Risk_Level").astype(str).str.strip().str.title()
     df["sentiment"] = find_col(raw, "Communication_Sentiment")
@@ -131,8 +135,14 @@ c3.metric("Medium risk", medium)
 c4.metric("High risk", high)
 c5.metric("Needs attention", attention)
 
-tab1, tab2, tab3 = st.tabs(["Overview", "Candidate Records", "Retention Actions"])
-
+tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
+    "Overview",
+    "Candidate Records",
+    "Retention Actions",
+    "Candidate Details",
+    "Counter-Offer Simulation",
+    "Manager Email Draft"
+])
 with tab1:
     left, right = st.columns(2)
     with left:
@@ -200,6 +210,208 @@ with tab3:
             if row["message"]:
                 st.write("**Suggested candidate message:**")
                 st.info(row["message"])
+
+
+with tab4:
+    st.subheader("Candidate Details")
+    st.caption("Select a candidate to view their complete profile and retention information.")
+
+    candidate_indices = df.index.tolist()
+
+    selected_index = st.selectbox(
+        "Select candidate",
+        candidate_indices,
+        format_func=lambda i: f'{df.loc[i, "candidate_name"]} · {df.loc[i, "role"]}',
+        key="details_candidate"
+    )
+
+    candidate = df.loc[selected_index]
+
+    st.markdown(f"### {candidate['candidate_name']}")
+
+    col1, col2, col3 = st.columns(3)
+    col1.metric("Final Risk Score", f"{candidate['risk_score']:.0f}" if pd.notna(candidate["risk_score"]) else "N/A")
+    col2.metric("Risk Level", candidate["risk_level"] or "Not available")
+    col3.metric("Retention Priority", candidate["priority"] or "Not available")
+
+    st.markdown("#### Candidate Information")
+
+    details = pd.DataFrame({
+        "Field": [
+            "Email",
+            "Role",
+            "Notice Period Start Date",
+            "Expected Joining Date",
+            "Offered Compensation",
+            "Competing Offer Compensation"
+        ],
+        "Value": [
+            candidate["email"],
+            candidate["role"],
+            candidate["notice_start_date"],
+            candidate["expected_joining_date"],
+            f"₹{candidate['offered_ctc']:,.0f}" if pd.notna(candidate["offered_ctc"]) else "Not available",
+            f"₹{candidate['competing_offer_ctc']:,.0f}" if pd.notna(candidate["competing_offer_ctc"]) else "Not available"
+        ]
+    })
+
+    st.table(details)
+
+    st.markdown("#### Engagement and Communication")
+    st.write("**Communication sentiment:**", candidate["sentiment"] or "Not available")
+    st.write("**Engagement status:**", candidate["engagement"] or "Not available")
+    st.write("**Communication summary:**", candidate["summary"] or "Not available")
+
+    st.markdown("#### Risk Factors")
+    if candidate["signals_list"]:
+        for signal in candidate["signals_list"]:
+            st.markdown(f"- {signal}")
+    else:
+        st.info("No negative signals recorded.")
+
+    st.markdown("#### Retention Recommendations")
+    if candidate["actions_list"]:
+        for action in candidate["actions_list"]:
+            st.markdown(f"- {action}")
+    else:
+        st.info("No retention recommendations recorded.")
+
+    st.write("**Follow-up timeline:**", candidate["timeline"] or "Not available")
+    st.write("**Escalation required:**", "Yes" if candidate["escalation"] else "No")
+    st.write("**Escalation reason:**", candidate["escalation_reason"] or "Not available")
+    st.write("**Suggested candidate message:**")
+    st.info(candidate["message"] or "No candidate message recorded.")
+
+with tab5:
+    st.subheader("Counter-Offer Probability Simulation")
+    st.caption(
+        "Explore how role demand and notice-period length may affect counter-offer risk. "
+        "This is an illustrative rule-based estimate, not a validated prediction."
+    )
+
+    simulation_index = st.selectbox(
+        "Select candidate for simulation",
+        df.index.tolist(),
+        format_func=lambda i: f'{df.loc[i, "candidate_name"]} · {df.loc[i, "role"]}',
+        key="simulation_candidate"
+    )
+
+    sim_candidate = df.loc[simulation_index]
+
+    start_date = pd.to_datetime(sim_candidate["notice_start_date"], errors="coerce")
+    joining_date = pd.to_datetime(sim_candidate["expected_joining_date"], errors="coerce")
+
+    if pd.isna(start_date) or pd.isna(joining_date):
+        st.warning("Notice period dates are missing or invalid. Please check the candidate records.")
+    else:
+        notice_days = max(0, (joining_date - start_date).days)
+
+        st.metric("Notice Period Length", f"{notice_days} days")
+
+        role_demand = st.select_slider(
+            "Current market demand for this role",
+            options=["Low", "Medium", "High"],
+            value="Medium"
+        )
+
+        demand_weights = {
+            "Low": 5,
+            "Medium": 15,
+            "High": 25
+        }
+
+        notice_component = min(notice_days * 0.15, 30)
+        demand_component = demand_weights[role_demand]
+
+        estimated_probability = min(
+            85,
+            max(5, 10 + demand_component + notice_component)
+        )
+
+        st.markdown("#### Simulation Result")
+
+        st.metric(
+            "Illustrative Counter-Offer Risk",
+            f"{estimated_probability:.1f}%"
+        )
+
+        st.progress(int(estimated_probability))
+
+        st.write("**Role demand:**", role_demand)
+        st.write("**Notice period:**", f"{notice_days} days")
+        st.write("**Demand contribution:**", f"{demand_component:.1f} points")
+        st.write("**Notice-period contribution:**", f"{notice_component:.1f} points")
+
+        st.info(
+            "This estimate uses an assumed scoring formula for scenario exploration. "
+            "It does not represent actual market statistics or a trained probability model."
+        )
+
+with tab6:
+    st.subheader("Empathetic Manager Email Draft")
+    st.caption(
+        "Prepare a supportive follow-up email using the candidate's recorded information. "
+        "Review and edit the draft before sending."
+    )
+
+    email_index = st.selectbox(
+        "Select candidate",
+        df.index.tolist(),
+        format_func=lambda i: f'{df.loc[i, "candidate_name"]} · {df.loc[i, "role"]}',
+        key="email_candidate"
+    )
+
+    email_candidate = df.loc[email_index]
+
+    candidate_name = str(email_candidate["candidate_name"])
+    candidate_role = str(email_candidate["role"])
+
+    recorded_signals = email_candidate["signals_list"]
+
+    if recorded_signals:
+        concern_text = "\n".join([f"- {signal}" for signal in recorded_signals])
+    else:
+        concern_text = "No specific concerns are recorded in the available candidate data."
+
+    email_subject = f"Checking in and supporting your transition"
+
+    email_body = f"""Hi {candidate_name},
+
+I hope you are doing well.
+
+As you prepare for your upcoming transition to the {candidate_role} role, I wanted to check in and see whether there are any questions or concerns we can help clarify.
+
+We understand that making a career transition is an important decision, and we want to make sure you have the information and support you need.
+
+Based on the available communication records, the following points may be worth discussing:
+
+{concern_text}
+
+If you would like to discuss any of these points, please feel free to share a convenient time. We would be happy to coordinate a conversation with the appropriate team.
+
+Thank you for your time. We look forward to staying in touch.
+
+Best regards,
+Hiring Manager
+"""
+
+    st.text_input("Email subject", value=email_subject, key="manager_email_subject")
+
+    edited_email = st.text_area(
+        "Email body",
+        value=email_body,
+        height=350,
+        key="manager_email_body"
+    )
+
+    st.download_button(
+        "Download Email Draft",
+        data=f"Subject: {st.session_state.manager_email_subject}\n\n{edited_email}",
+        file_name=f"{candidate_name.replace(' ', '_')}_manager_email.txt",
+        mime="text/plain"
+    )
+
+    st.caption("This feature creates a draft only. It does not send an email.")
 
 st.divider()
 st.caption("The dashboard reads from Google Sheets. It does not modify candidate records. Refresh the page to load the latest data.")
